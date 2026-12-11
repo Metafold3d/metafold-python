@@ -261,12 +261,23 @@ class TestSupportParts:
             ],
         })
 
-    def test_support_counts_as_the_rigid_part(self):
-        # validate_simulation_parts accepts a support without a piston.
+    def test_support_without_piston_is_rejected(self):
+        # A support is stationary, so a scene with no piston drives nothing.
+        with pytest.raises(ValueError, match="Nothing drives the compression"):
+            validate_experiment_config({
+                "project_name": "p",
+                "parts": [
+                    {"type": "mesh", "name": "sample", "file": "sample.ply", "material": "default_midsole_nominal"},
+                    {"type": "support_mesh", "name": "base", "file": "base.ply", "material": "default_support_material"},
+                ],
+            })
+
+    def test_support_with_piston_is_accepted(self):
         validate_experiment_config({
             "project_name": "p",
             "parts": [
                 {"type": "mesh", "name": "sample", "file": "sample.ply", "material": "default_midsole_nominal"},
+                {"type": "piston_mesh", "name": "piston", "file": "piston.ply"},
                 {"type": "support_mesh", "name": "base", "file": "base.ply", "material": "default_support_material"},
             ],
         })

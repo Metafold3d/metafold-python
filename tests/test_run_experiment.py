@@ -8,6 +8,7 @@ from zipfile import ZipFile
 from metafold.materials import (
     DEFAULT_MIDSOLE_NOMINAL,
     DEFAULT_OUTSOLE,
+    DEFAULT_SUPPORT_MATERIAL,
     DEFAULT_UPPER_FOAM,
     MATERIAL_TPU,
     MATERIAL_EPU_41,
@@ -19,9 +20,13 @@ from metafold.simulation.compression_simulation import (
     ExperimentPistonBox,
     ExperimentPistonCylinder,
     ExperimentPistonMesh,
+    ExperimentSupportBox,
+    ExperimentSupportCylinder,
+    ExperimentSupportMesh,
     SimulationParameters,
     WorkflowStep,
     WorkflowStepType,
+    ZERO_VELOCITY,
 )
 from metafold.simulation.run_experiment import (
     _build_parts,
@@ -205,6 +210,66 @@ class TestBuildParts:
         assert parts[1].name == "upper_foam"
         assert parts[2].name == "midsole"
         assert parts[3].name == "outsole"
+
+    def test_unknown_type_raises(self):
+        with pytest.raises(ValueError, match="Unknown part type 'piston_cylindr'"):
+            _build_parts([{"type": "piston_cylindr", "name": "p", "material": "default_outsole", "file": "p.ply"}])
+
+
+class TestSupportParts:
+    def test_support_mesh(self):
+        parts = _build_parts([{"type": "support_mesh", "file": "base.ply"}])
+        p = parts[0]
+        assert isinstance(p, ExperimentSupportMesh)
+        assert p.filename == "base.ply"
+        assert p.name == "support"
+        assert p.material is DEFAULT_SUPPORT_MATERIAL
+        assert p.velocity == ZERO_VELOCITY
+
+    def test_support_mesh_name_and_material(self):
+        parts = _build_parts([
+            {"type": "support_mesh", "name": "base", "file": "base.ply", "material": "material_aluminum"}
+        ])
+        assert parts[0].name == "base"
+        assert parts[0].material is MATERIAL_ALUMINUM
+
+    def test_support_mesh_missing_file_raises(self):
+        with pytest.raises(ValueError, match="Support 'base' is missing 'file'"):
+            _build_parts([{"type": "support_mesh", "name": "base"}])
+
+    def test_support_primitives(self):
+        cylinder = {"top": [0, 0, 0], "bottom": [0, 0, -0.01], "radius": 0.005}
+        box = {"min": [0, 0, -0.01], "max": [0.1, 0.1, 0]}
+        parts = _build_parts([
+            {"type": "support_cylinder", "name": "left", "shape_parameters": cylinder},
+            {"type": "support_box", "name": "table", "shape_parameters": box, "material": "material_aluminum"},
+        ])
+        assert isinstance(parts[0], ExperimentSupportCylinder)
+        assert parts[0].shape_parameters == cylinder
+        assert parts[0].material is DEFAULT_SUPPORT_MATERIAL
+        assert isinstance(parts[1], ExperimentSupportBox)
+        assert parts[1].material is MATERIAL_ALUMINUM
+
+    def test_gh_support_manifest_validates(self):
+        # As the Grasshopper plugin writes it: MF Rigid of type SupportMesh, no material.
+        validate_experiment_config({
+            "project_name": "p",
+            "parts": [
+                {"type": "mesh", "name": "sample", "file": "sample.ply", "material": "default_midsole_nominal"},
+                {"type": "piston_mesh", "name": "piston", "file": "piston.ply"},
+                {"type": "support_mesh", "name": "base", "file": "base.ply"},
+            ],
+        })
+
+    def test_support_counts_as_the_rigid_part(self):
+        # validate_simulation_parts accepts a support without a piston.
+        validate_experiment_config({
+            "project_name": "p",
+            "parts": [
+                {"type": "mesh", "name": "sample", "file": "sample.ply", "material": "default_midsole_nominal"},
+                {"type": "support_mesh", "name": "base", "file": "base.ply", "material": "default_support_material"},
+            ],
+        })
 
 
 class TestBuildVarying:

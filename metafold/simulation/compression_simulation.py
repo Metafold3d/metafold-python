@@ -327,26 +327,32 @@ def validate_simulation_parts(parts: list) -> None:
         return
 
     has_piston = False
-    has_support = False
-    piston_moves = False
+    has_rigid = False
+    rigid_moves = False
     for p in parts:
-        if isinstance(p, ExperimentPistonBase):
-            has_piston = True
-            piston_moves = piston_moves or _has_motion(p.velocity)
-        elif isinstance(p, ExperimentSupportBase):
-            has_support = True
+        if isinstance(p, (ExperimentPistonBase, ExperimentSupportBase)):
+            has_rigid = True
+            has_piston = has_piston or isinstance(p, ExperimentPistonBase)
+            rigid_moves = rigid_moves or _has_motion(p.velocity)
 
-    if not has_piston and not has_support:
+    if not has_rigid:
         raise ValueError(
             "No piston part: a compression simulation needs "
             "a rigid part to apply load. Add a part of type piston_mesh, "
             "piston_cylinder, or piston_box."
         )
-    # Supports are stationary by design, so only pistons must move.
-    if has_piston and not piston_moves:
+    # Supports are stationary unless given a velocity, so a scene of only
+    # supports has nothing driving the compression.
+    if not rigid_moves:
+        if has_piston:
+            raise ValueError(
+                "Piston velocity is zero. Set a velocity "
+                "profile of [time, vx, vy, vz] rows with a non-zero component."
+            )
         raise ValueError(
-            "Piston velocity is zero. Set a velocity "
-            "profile of [time, vx, vy, vz] rows with a non-zero component."
+            "Nothing drives the compression: the only rigid parts are "
+            "stationary supports. Add a piston part of type piston_mesh, "
+            "piston_cylinder, or piston_box."
         )
 
 

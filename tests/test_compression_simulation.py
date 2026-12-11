@@ -159,10 +159,29 @@ class TestConstruction:
         )
         assert len(sim.part_infos) == 3
 
-    def test_support_part_satisfies_rigid_requirement(self, ply_folder, tmp_path):
-        # A support is also a rigid driver, so it's a valid alternative to a piston.
+    def test_support_part_is_not_enough_on_its_own(self, ply_folder, tmp_path):
+        # A stationary support applies no load, so it cannot replace a piston.
         parts = [
             ExperimentSupportMesh(name="base", filename="top.ply"),
+            ExperimentMesh("midsole", DEFAULT_MIDSOLE_NOMINAL, "mid.ply"),
+        ]
+        with pytest.raises(ValueError, match="Nothing drives the compression"):
+            CompressionSimulation(
+                parts=parts,
+                simulation_name="t",
+                stl_folder_path=str(ply_folder),
+                output_path=str(tmp_path / "out"),
+                client=MagicMock(),
+            )
+
+    def test_moving_support_drives_compression(self, ply_folder, tmp_path):
+        # A support given a velocity profile does apply load, so it is accepted.
+        parts = [
+            ExperimentSupportMesh(
+                name="base",
+                filename="top.ply",
+                velocity=[[0.0, 0, 0, 0.0], [0.04, 0, 0, -1.25]],
+            ),
             ExperimentMesh("midsole", DEFAULT_MIDSOLE_NOMINAL, "mid.ply"),
         ]
         sim = CompressionSimulation(
@@ -173,6 +192,22 @@ class TestConstruction:
             client=MagicMock(),
         )
         assert len(sim.part_infos) == 2
+
+    def test_support_with_moving_piston_is_accepted(self, ply_folder, tmp_path):
+        # The piston drives the compression; the support just holds the sample.
+        parts = [
+            ExperimentSupportMesh(name="base", filename="top.ply"),
+            ExperimentPistonMesh(filename="out.ply"),
+            ExperimentMesh("midsole", DEFAULT_MIDSOLE_NOMINAL, "mid.ply"),
+        ]
+        sim = CompressionSimulation(
+            parts=parts,
+            simulation_name="t",
+            stl_folder_path=str(ply_folder),
+            output_path=str(tmp_path / "out"),
+            client=MagicMock(),
+        )
+        assert len(sim.part_infos) == 3
 
 
 class TestWorkflowStepsInput:

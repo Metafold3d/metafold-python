@@ -32,6 +32,9 @@ JSON manifest format
         # piston parts take an optional "material" (preset key or inline dict);
         # omit to use DEFAULT_PISTON_MATERIAL
         {"type": "piston_mesh", "file": "piston.ply", "velocity": [...], "material": "default_piston_material"},
+        # Supports are stationary rigid parts (support_mesh, support_cylinder,
+        # support_box); "material" is optional, default DEFAULT_SUPPORT_MATERIAL.
+        {"type": "support_mesh", "name": "base", "file": "base.ply"},
         {
             "type":           "mesh",
             "name":           "midsole",
@@ -158,6 +161,9 @@ from metafold.simulation.compression_simulation import (
     ExperimentPistonBox,
     ExperimentPistonCylinder,
     ExperimentPistonMesh,
+    ExperimentSupportBox,
+    ExperimentSupportCylinder,
+    ExperimentSupportMesh,
     ForceLimit,
     SimulationParameters,
     WorkflowStep,
@@ -239,7 +245,29 @@ def _build_parts(parts_config: list[dict]) -> list[ExperimentPart]:
                 kwargs["releasable"] = entry["releasable"]
             parts.append(ExperimentPistonMesh(**kwargs))
 
-        else:
+        # Supports are stationary (zero velocity), so they take no velocity.
+        elif part_type in ("support_cylinder", "support_box"):
+            kwargs = {}
+            if "name" in entry:
+                kwargs["name"] = entry["name"]
+            if "shape_parameters" in entry:
+                kwargs["shape_parameters"] = entry["shape_parameters"]
+            if "material" in entry:
+                kwargs["material"] = _resolve_material(entry["material"])
+            support = ExperimentSupportCylinder if part_type == "support_cylinder" else ExperimentSupportBox
+            parts.append(support(**kwargs))
+
+        elif part_type == "support_mesh":
+            if "file" not in entry:
+                raise ValueError(f"Support {entry.get('name', 'support')!r} is missing 'file'")
+            kwargs = {"filename": entry["file"]}
+            if "name" in entry:
+                kwargs["name"] = entry["name"]
+            if "material" in entry:
+                kwargs["material"] = _resolve_material(entry["material"])
+            parts.append(ExperimentSupportMesh(**kwargs))
+
+        elif part_type == "mesh":
             if "name" not in entry:
                 raise ValueError(f"Mesh part is missing 'name': {entry}")
             if "material" not in entry:
@@ -253,6 +281,12 @@ def _build_parts(parts_config: list[dict]) -> list[ExperimentPart]:
                     material=_resolve_material(entry["material"]),
                     filename=entry["file"],
                 )
+            )
+
+        else:
+            raise ValueError(
+                f"Unknown part type {part_type!r}. Use mesh, piston_mesh, "
+                "piston_cylinder, piston_box, support_mesh, support_cylinder or support_box."
             )
     return parts
 

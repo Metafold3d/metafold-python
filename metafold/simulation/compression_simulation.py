@@ -291,23 +291,29 @@ class ExperimentSupportBase:
     mu: float = 0.1
 
 
+# Like the pistons, redeclare name: ExperimentPart's undefaulted name would
+# otherwise shadow ExperimentSupportBase's default.
 @dataclass
 class ExperimentSupportMesh(ExperimentMesh, ExperimentSupportBase):
+    name: str = "support"
     material: Material = field(default_factory=lambda: DEFAULT_SUPPORT_MATERIAL)
 
 
 @dataclass
 class ExperimentSupportCylinder(ExperimentCylinder, ExperimentSupportBase):
+    name: str = "support"
     material: Material = field(default_factory=lambda: DEFAULT_SUPPORT_MATERIAL)
 
 
 @dataclass
 class ExperimentSupportBox(ExperimentBox, ExperimentSupportBase):
+    name: str = "support"
     material: Material = field(default_factory=lambda: DEFAULT_SUPPORT_MATERIAL)
 
 
 @dataclass
 class ExperimentSupportParallelepiped(ExperimentParallelepiped, ExperimentSupportBase):
+    name: str = "support"
     material: Material = field(default_factory=lambda: DEFAULT_SUPPORT_MATERIAL)
 
 
